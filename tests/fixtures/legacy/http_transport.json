@@ -1,0 +1,1533 @@
+{
+  "schema": 1,
+  "transport": "POST /mcp stateless JSON-RPC and GET /health",
+  "note": "Each case is replayed against a fresh MockAnkiInterface on an ephemeral loopback port; no live Anki profile is used.",
+  "cases": [
+    {
+      "id": "initialize",
+      "description": "MCP initialize handshake returns protocol, server info and capabilities",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "contract-replay",
+              "version": "0.0.0"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 1,
+          "result": {
+            "protocolVersion": "2025-11-25",
+            "serverInfo": {
+              "name": "ankimcp",
+              "version": "0.1.0"
+            },
+            "capabilities": {
+              "tools": {
+                "listChanged": false
+              },
+              "resources": {
+                "subscribe": false,
+                "listChanged": false
+              },
+              "logging": {}
+            }
+          }
+        }
+      }
+    },
+    {
+      "id": "initialized-notification",
+      "description": "initialized notification (no id) still yields a null-id result envelope",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "initialized",
+          "params": {}
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "result": null
+        }
+      }
+    },
+    {
+      "id": "ping-string-id",
+      "description": "ping preserves a string JSON-RPC id",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": "ping-1",
+          "method": "ping"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": "ping-1",
+          "result": {}
+        }
+      }
+    },
+    {
+      "id": "ping-null-id",
+      "description": "explicit null JSON-RPC id is preserved as null",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "method": "ping"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "result": {}
+        }
+      }
+    },
+    {
+      "id": "tools-list",
+      "description": "tools/list exposes the fifteen legacy tool objects in declaration order",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 2,
+          "method": "tools/list"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 2,
+          "result": {
+            "tools": [
+              {
+                "name": "get_permissions",
+                "description": "Get current permission settings and status",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              },
+              {
+                "name": "list_decks",
+                "description": "List all available Anki decks",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              },
+              {
+                "name": "get_deck_info",
+                "description": "Get detailed information about a specific deck",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "deck_name": {
+                      "type": "string",
+                      "description": "Name of the deck to get info for"
+                    }
+                  },
+                  "required": [
+                    "deck_name"
+                  ]
+                }
+              },
+              {
+                "name": "search_notes",
+                "description": "Search for notes using Anki's search syntax",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string",
+                      "description": "Anki search query"
+                    },
+                    "limit": {
+                      "type": "integer",
+                      "description": "Maximum number of results",
+                      "default": 50
+                    }
+                  },
+                  "required": [
+                    "query"
+                  ]
+                }
+              },
+              {
+                "name": "get_note",
+                "description": "Get detailed information about a specific note",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "note_id": {
+                      "type": "integer",
+                      "description": "ID of the note to retrieve"
+                    }
+                  },
+                  "required": [
+                    "note_id"
+                  ]
+                }
+              },
+              {
+                "name": "get_cards_for_note",
+                "description": "Get all cards associated with a specific note",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "note_id": {
+                      "type": "integer",
+                      "description": "ID of the note"
+                    }
+                  },
+                  "required": [
+                    "note_id"
+                  ]
+                }
+              },
+              {
+                "name": "get_review_stats",
+                "description": "Get review statistics for a deck or overall",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "deck_name": {
+                      "type": "string",
+                      "description": "Name of the deck (optional)"
+                    }
+                  },
+                  "required": []
+                }
+              },
+              {
+                "name": "list_note_types",
+                "description": "List all available note types (models) with their fields and templates",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {},
+                  "required": []
+                }
+              },
+              {
+                "name": "create_deck",
+                "description": "Create a new deck",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "deck_name": {
+                      "type": "string",
+                      "description": "Name of the deck to create"
+                    }
+                  },
+                  "required": [
+                    "deck_name"
+                  ]
+                }
+              },
+              {
+                "name": "create_note_type",
+                "description": "Create a new note type (model)",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Name of the note type"
+                    },
+                    "fields": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "List of field names"
+                    },
+                    "templates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "name": {
+                            "type": "string"
+                          },
+                          "qfmt": {
+                            "type": "string"
+                          },
+                          "afmt": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "name",
+                          "qfmt",
+                          "afmt"
+                        ]
+                      },
+                      "description": "List of card templates"
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "fields",
+                    "templates"
+                  ]
+                }
+              },
+              {
+                "name": "create_note",
+                "description": "Create a new note",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "model_name": {
+                      "type": "string",
+                      "description": "Name of the note type (model)"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "description": "Field name to value mapping"
+                    },
+                    "deck_name": {
+                      "type": "string",
+                      "description": "Name of the deck to add the note to"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "Optional list of tags"
+                    }
+                  },
+                  "required": [
+                    "model_name",
+                    "fields",
+                    "deck_name"
+                  ]
+                }
+              },
+              {
+                "name": "update_note",
+                "description": "Update an existing note",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "note_id": {
+                      "type": "integer",
+                      "description": "ID of the note to update"
+                    },
+                    "fields": {
+                      "type": "object",
+                      "description": "Field name to value mapping (only fields to update)"
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      },
+                      "description": "New list of tags (replaces existing tags)"
+                    }
+                  },
+                  "required": [
+                    "note_id"
+                  ]
+                }
+              },
+              {
+                "name": "delete_note",
+                "description": "Delete a note and all its cards",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "note_id": {
+                      "type": "integer",
+                      "description": "ID of the note to delete"
+                    }
+                  },
+                  "required": [
+                    "note_id"
+                  ]
+                }
+              },
+              {
+                "name": "delete_deck",
+                "description": "Delete a deck and all its cards. Cannot delete protected decks.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "deck_name": {
+                      "type": "string",
+                      "description": "Name of the deck to delete"
+                    }
+                  },
+                  "required": [
+                    "deck_name"
+                  ]
+                }
+              },
+              {
+                "name": "update_deck",
+                "description": "Update a deck's properties (name, description). Cannot update protected decks.",
+                "inputSchema": {
+                  "type": "object",
+                  "properties": {
+                    "deck_name": {
+                      "type": "string",
+                      "description": "Current name of the deck to update"
+                    },
+                    "new_name": {
+                      "type": "string",
+                      "description": "New name for the deck (optional)"
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "New description for the deck (optional)"
+                    }
+                  },
+                  "required": [
+                    "deck_name"
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-permissions",
+      "description": "get_permissions returns the permission summary repr (no arguments key)",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 3,
+          "method": "tools/call",
+          "params": {
+            "name": "get_permissions"
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 3,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'mode': 'denylist', 'global_permissions': {'read': True, 'write': True, 'delete': True}, 'protected_decks': [], 'deck_allowlist': [], 'deck_denylist': [], 'protected_tags': [], 'readonly_tags': [], 'note_type_permissions': {}}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-list-decks",
+      "description": "list_decks success value shape and repr-compatible text",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 4,
+          "method": "tools/call",
+          "params": {
+            "name": "list_decks",
+            "arguments": {}
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 4,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "[{'id': 1, 'name': 'Default', 'card_count': 10, 'is_filtered': False}, {'id': 2, 'name': 'Spanish', 'card_count': 50, 'is_filtered': False}]"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-deck-info",
+      "description": "get_deck_info success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 5,
+          "method": "tools/call",
+          "params": {
+            "name": "get_deck_info",
+            "arguments": {
+              "deck_name": "Spanish"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 5,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'id': 2, 'name': 'Spanish', 'card_count': 50, 'new_count': 3, 'learning_count': 2, 'review_count': 5, 'is_filtered': False, 'config': {}}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-deck-info-missing",
+      "description": "get_deck_info error envelope for an unknown deck (tool-level isError)",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 6,
+          "method": "tools/call",
+          "params": {
+            "name": "get_deck_info",
+            "arguments": {
+              "deck_name": "Missing"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 6,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "Error: Deck not found: Missing"
+              }
+            ],
+            "isError": true
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-search-notes-default-limit",
+      "description": "search_notes without limit uses the documented default 50",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "method": "tools/call",
+          "params": {
+            "name": "search_notes",
+            "arguments": {
+              "query": "spanish"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 7,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "[{'id': 1, 'model_name': 'Basic', 'fields': {'Front': 'Hello', 'Back': 'Hola'}, 'tags': ['spanish'], 'card_count': 1}]"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-search-notes-explicit-limit",
+      "description": "search_notes with an explicit limit",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "method": "tools/call",
+          "params": {
+            "name": "search_notes",
+            "arguments": {
+              "query": "spanish",
+              "limit": 1
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 8,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "[{'id': 1, 'model_name': 'Basic', 'fields': {'Front': 'Hello', 'Back': 'Hola'}, 'tags': ['spanish'], 'card_count': 1}]"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-note",
+      "description": "get_note success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 9,
+          "method": "tools/call",
+          "params": {
+            "name": "get_note",
+            "arguments": {
+              "note_id": 1
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 9,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'id': 1, 'model_name': 'Basic', 'fields': {'Front': 'Hello', 'Back': 'Hola'}, 'tags': ['spanish'], 'card_count': 1}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-note-missing",
+      "description": "get_note error envelope for an unknown note",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 10,
+          "method": "tools/call",
+          "params": {
+            "name": "get_note",
+            "arguments": {
+              "note_id": 999
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 10,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "Error: Note not found: 999"
+              }
+            ],
+            "isError": true
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-cards-for-note",
+      "description": "get_cards_for_note success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 11,
+          "method": "tools/call",
+          "params": {
+            "name": "get_cards_for_note",
+            "arguments": {
+              "note_id": 1
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 11,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "[{'id': 1, 'note_id': 1, 'deck_name': 'Spanish', 'type': 0, 'queue': 0, 'due': 0, 'interval': 0, 'ease_factor': 2500, 'reviews': 0, 'lapses': 0, 'last_review': 0}]"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-review-stats-missing-deck",
+      "description": "get_review_stats with deck_name omitted reports All Decks",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 12,
+          "method": "tools/call",
+          "params": {
+            "name": "get_review_stats",
+            "arguments": {}
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 12,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'deck_name': 'All Decks', 'total_cards': 60, 'new_cards': 10, 'learning_cards': 5, 'review_cards': 45, 'mature_cards': 30}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-get-review-stats-null-deck",
+      "description": "get_review_stats with explicit null deck_name matches the omitted form",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 13,
+          "method": "tools/call",
+          "params": {
+            "name": "get_review_stats",
+            "arguments": {
+              "deck_name": null
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 13,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'deck_name': 'All Decks', 'total_cards': 60, 'new_cards': 10, 'learning_cards': 5, 'review_cards': 45, 'mature_cards': 30}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-list-note-types",
+      "description": "list_note_types success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 14,
+          "method": "tools/call",
+          "params": {
+            "name": "list_note_types",
+            "arguments": {}
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 14,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "[{'id': 1, 'name': 'Basic', 'fields': ['Front', 'Back'], 'templates': ['Card 1'], 'field_count': 2, 'template_count': 1}]"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-create-deck",
+      "description": "create_deck success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 15,
+          "method": "tools/call",
+          "params": {
+            "name": "create_deck",
+            "arguments": {
+              "deck_name": "Deck A"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 15,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'id': 3, 'name': 'Deck A', 'created': True, 'config': {}}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-create-note-type",
+      "description": "create_note_type success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 16,
+          "method": "tools/call",
+          "params": {
+            "name": "create_note_type",
+            "arguments": {
+              "name": "Custom",
+              "fields": [
+                "Question",
+                "Answer"
+              ],
+              "templates": [
+                {
+                  "name": "Card 1",
+                  "qfmt": "{{Question}}",
+                  "afmt": "{{FrontSide}}<hr id=answer>{{Answer}}"
+                }
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 16,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'id': 2, 'name': 'Custom', 'field_count': 2, 'template_count': 1, 'created': True}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-create-note",
+      "description": "create_note success value shape (tags present)",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 17,
+          "method": "tools/call",
+          "params": {
+            "name": "create_note",
+            "arguments": {
+              "model_name": "Basic",
+              "fields": {
+                "Front": "Good morning",
+                "Back": "Buenos días"
+              },
+              "deck_name": "Spanish",
+              "tags": [
+                "spanish",
+                "greeting"
+              ]
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 17,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'id': 2, 'model_name': 'Basic', 'fields': {'Front': 'Good morning', 'Back': 'Buenos días'}, 'tags': ['spanish', 'greeting'], 'card_count': 1}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-update-note",
+      "description": "update_note success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 18,
+          "method": "tools/call",
+          "params": {
+            "name": "update_note",
+            "arguments": {
+              "note_id": 1,
+              "fields": {
+                "Back": "Hola!"
+              }
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 18,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'id': 1, 'model_name': 'Basic', 'fields': {'Front': 'Hello', 'Back': 'Hola!'}, 'tags': ['spanish'], 'card_count': 1}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-delete-note",
+      "description": "delete_note success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 19,
+          "method": "tools/call",
+          "params": {
+            "name": "delete_note",
+            "arguments": {
+              "note_id": 1
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 19,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'note_id': 1, 'deleted': True, 'cards_deleted': 1}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-delete-deck",
+      "description": "delete_deck success value shape",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 20,
+          "method": "tools/call",
+          "params": {
+            "name": "delete_deck",
+            "arguments": {
+              "deck_name": "Spanish"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 20,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'deck_name': 'Spanish', 'deleted': True, 'cards_deleted': 50}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-update-deck",
+      "description": "update_deck success value shape for rename plus description",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 21,
+          "method": "tools/call",
+          "params": {
+            "name": "update_deck",
+            "arguments": {
+              "deck_name": "Spanish",
+              "new_name": "Spanish 2",
+              "description": "Second deck"
+            }
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 21,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "{'deck_name': 'Spanish 2', 'deck_id': 2, 'updated': True, 'updated_fields': ['name', 'description']}"
+              }
+            ],
+            "isError": false
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-unknown-tool",
+      "description": "unknown tool raises the tool-level error envelope",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 22,
+          "method": "tools/call",
+          "params": {
+            "name": "does_not_exist",
+            "arguments": {}
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 22,
+          "result": {
+            "content": [
+              {
+                "type": "text",
+                "text": "Error: Unknown tool: does_not_exist"
+              }
+            ],
+            "isError": true
+          }
+        }
+      }
+    },
+    {
+      "id": "resources-list",
+      "description": "resources/list exposes decks as anki:// resources",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 23,
+          "method": "resources/list"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 23,
+          "result": {
+            "resources": [
+              {
+                "uri": "anki://deck/Default",
+                "name": "Default",
+                "description": "Anki deck with 10 cards",
+                "mimeType": "application/json"
+              },
+              {
+                "uri": "anki://deck/Spanish",
+                "name": "Spanish",
+                "description": "Anki deck with 50 cards",
+                "mimeType": "application/json"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "resources-read-deck",
+      "description": "resources/read of a deck resource returns a JSON text content block",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 24,
+          "method": "resources/read",
+          "params": {
+            "uri": "anki://deck/Spanish"
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 24,
+          "result": {
+            "contents": [
+              {
+                "uri": "anki://deck/Spanish",
+                "mimeType": "application/json",
+                "text": "{\n  \"deck_name\": \"Spanish\",\n  \"note_count\": 0,\n  \"notes\": []\n}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "resources-read-note",
+      "description": "resources/read of a note resource returns note plus cards",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 25,
+          "method": "resources/read",
+          "params": {
+            "uri": "anki://note/1"
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 25,
+          "result": {
+            "contents": [
+              {
+                "uri": "anki://note/1",
+                "mimeType": "application/json",
+                "text": "{\n  \"id\": 1,\n  \"model_name\": \"Basic\",\n  \"fields\": {\n    \"Front\": \"Hello\",\n    \"Back\": \"Hola\"\n  },\n  \"tags\": [\n    \"spanish\"\n  ],\n  \"card_count\": 1,\n  \"cards\": [\n    {\n      \"id\": 1,\n      \"note_id\": 1,\n      \"deck_name\": \"Spanish\",\n      \"type\": 0,\n      \"queue\": 0,\n      \"due\": 0,\n      \"interval\": 0,\n      \"ease_factor\": 2500,\n      \"reviews\": 0,\n      \"lapses\": 0,\n      \"last_review\": 0\n    }\n  ]\n}"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "resources-read-missing-uri",
+      "description": "resources/read without uri returns INVALID_PARAMS",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 26,
+          "method": "resources/read",
+          "params": {}
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 26,
+          "error": {
+            "code": -32602,
+            "message": "Missing 'uri' parameter"
+          }
+        }
+      }
+    },
+    {
+      "id": "resources-read-bad-note-id",
+      "description": "resources/read with a non-integer note id returns INVALID_PARAMS",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 27,
+          "method": "resources/read",
+          "params": {
+            "uri": "anki://note/abc"
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 27,
+          "error": {
+            "code": -32602,
+            "message": "Invalid note ID: abc"
+          }
+        }
+      }
+    },
+    {
+      "id": "resources-read-unknown-path",
+      "description": "resources/read with an unknown resource path returns INVALID_PARAMS",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 28,
+          "method": "resources/read",
+          "params": {
+            "uri": "anki://foo/bar"
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 28,
+          "error": {
+            "code": -32602,
+            "message": "Unknown resource path: foo/bar"
+          }
+        }
+      }
+    },
+    {
+      "id": "logging-set-level",
+      "description": "logging/setLevel accepts a valid MCP level",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 29,
+          "method": "logging/setLevel",
+          "params": {
+            "level": "warning"
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 29,
+          "result": {}
+        }
+      }
+    },
+    {
+      "id": "logging-set-level-invalid",
+      "description": "logging/setLevel rejects an unknown level with INVALID_PARAMS",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 30,
+          "method": "logging/setLevel",
+          "params": {
+            "level": "verbose"
+          }
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 30,
+          "error": {
+            "code": -32602,
+            "message": "Invalid log level: verbose. Valid levels: debug, info, notice, warning, error, critical, alert, emergency"
+          }
+        }
+      }
+    },
+    {
+      "id": "logging-set-level-missing",
+      "description": "logging/setLevel without level returns INVALID_PARAMS",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 31,
+          "method": "logging/setLevel",
+          "params": {}
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 31,
+          "error": {
+            "code": -32602,
+            "message": "Missing 'level' parameter"
+          }
+        }
+      }
+    },
+    {
+      "id": "method-not-found",
+      "description": "unknown JSON-RPC method returns METHOD_NOT_FOUND",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 32,
+          "method": "no/such/method"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 32,
+          "error": {
+            "code": -32601,
+            "message": "Method not found: no/such/method"
+          }
+        }
+      }
+    },
+    {
+      "id": "tools-call-missing-name",
+      "description": "tools/call without a tool name returns INVALID_PARAMS",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 33,
+          "method": "tools/call",
+          "params": {}
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 33,
+          "error": {
+            "code": -32602,
+            "message": "Missing 'name' parameter"
+          }
+        }
+      }
+    },
+    {
+      "id": "parse-error",
+      "description": "malformed JSON body returns PARSE_ERROR with a null id",
+      "request": {
+        "path": "/mcp",
+        "raw_body": "{not-json"
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32700,
+            "message": "Parse error: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+          }
+        }
+      }
+    },
+    {
+      "id": "invalid-request-array",
+      "description": "a JSON array body is rejected as INVALID_REQUEST",
+      "request": {
+        "path": "/mcp",
+        "raw_body": "[1, 2, 3]"
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Request must be an object"
+          }
+        }
+      }
+    },
+    {
+      "id": "invalid-request-jsonrpc",
+      "description": "a non-2.0 jsonrpc field is rejected as INVALID_REQUEST",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "1.0",
+          "id": 34,
+          "method": "ping"
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Must be JSON-RPC 2.0"
+          }
+        }
+      }
+    },
+    {
+      "id": "invalid-request-missing-method",
+      "description": "a request without a method is rejected as INVALID_REQUEST",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "id": 35
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Missing 'method' field"
+          }
+        }
+      }
+    },
+    {
+      "id": "notification-unknown-method",
+      "description": "a notification with an unknown method still returns an error with null id",
+      "request": {
+        "path": "/mcp",
+        "body": {
+          "jsonrpc": "2.0",
+          "method": "no/such/method",
+          "params": {}
+        }
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32601,
+            "message": "Method not found: no/such/method"
+          }
+        }
+      }
+    },
+    {
+      "id": "health",
+      "description": "GET /health liveness response",
+      "request": {
+        "path": "/health",
+        "body": null
+      },
+      "expected": {
+        "status": 200,
+        "body": {
+          "status": "ok",
+          "service": "ankimcp"
+        }
+      }
+    }
+  ]
+}

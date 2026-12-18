@@ -1,0 +1,68 @@
+{
+  "schema": 1,
+  "manifest": {
+    "name": "AnkiMCP",
+    "package": "ankimcp",
+    "author": "Matthew White",
+    "homepage": "https://ankimcp.com",
+    "min_anki_version": "2.1.54",
+    "max_anki_version": "25"
+  },
+  "config_defaults": {
+    "host": "localhost",
+    "port": 4473,
+    "permissions": {
+      "global": {
+        "read": true,
+        "write": true,
+        "delete": true
+      },
+      "mode": "denylist",
+      "deck_permissions": {
+        "allowlist": [],
+        "denylist": []
+      },
+      "protected_decks": [
+        "Default"
+      ],
+      "tag_restrictions": {
+        "protected_tags": [],
+        "readonly_tags": []
+      },
+      "note_type_permissions": {
+        "allow_create": true,
+        "allow_modify": false,
+        "allowed_types": []
+      }
+    }
+  },
+  "installation": {
+    "addon_source": "src/ankimcp",
+    "install_script": "install_addon.sh",
+    "meta_json_template": {
+      "name": "AnkiMCP",
+      "config": {
+        "host": "localhost",
+        "port": 4473
+      }
+    },
+    "package_script": "package_for_ankiweb.py",
+    "package_output_suffix": ".ankiaddon",
+    "package_requires_manifest": true,
+    "package_excludes_suffixes": [
+      ".pyc",
+      ".pyo"
+    ],
+    "package_keeps_native_suffixes": [
+      ".so",
+      ".dylib",
+      ".pyd"
+    ],
+    "package_excludes_parts": [
+      "__pycache__",
+      ".pytest_cache",
+      ".mypy_cache",
+      ".ruff_cache"
+    ]
+  }
+}
