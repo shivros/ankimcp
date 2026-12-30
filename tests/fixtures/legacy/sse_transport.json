@@ -1,0 +1,107 @@
+{
+  "schema": 1,
+  "transport": "GET /sse plus POST /messages?session_id=...",
+  "health": {
+    "status": 200,
+    "body": {
+      "status": "ok",
+      "service": "ankimcp"
+    }
+  },
+  "cases": [
+    {
+      "id": "sse-initialize-and-ping",
+      "description": "GET /sse emits the endpoint event; POST /messages delivers each response on the stream and returns 202 accepted",
+      "endpoint_event_template": "event: endpoint\ndata: /messages?session_id={session_id}\n\n",
+      "messages": [
+        {
+          "jsonrpc": "2.0",
+          "id": "sse-init",
+          "method": "initialize",
+          "params": {
+            "protocolVersion": "2025-11-25",
+            "capabilities": {},
+            "clientInfo": {
+              "name": "sse-contract",
+              "version": "0.0.0"
+            }
+          }
+        },
+        {
+          "jsonrpc": "2.0",
+          "id": "sse-ping",
+          "method": "ping"
+        }
+      ],
+      "expected_post_responses": [
+        {
+          "status": 202,
+          "body": {
+            "status": "accepted"
+          }
+        },
+        {
+          "status": 202,
+          "body": {
+            "status": "accepted"
+          }
+        }
+      ],
+      "expected_events": [
+        {
+          "event": "message",
+          "data": {
+            "jsonrpc": "2.0",
+            "id": "sse-init",
+            "result": {
+              "protocolVersion": "2025-11-25",
+              "serverInfo": {
+                "name": "ankimcp",
+                "version": "0.1.0"
+              },
+              "capabilities": {
+                "tools": {
+                  "listChanged": false
+                },
+                "resources": {
+                  "subscribe": false,
+                  "listChanged": false
+                },
+                "logging": {}
+              }
+            }
+          }
+        },
+        {
+          "event": "message",
+          "data": {
+            "jsonrpc": "2.0",
+            "id": "sse-ping",
+            "result": {}
+          }
+        }
+      ]
+    },
+    {
+      "id": "sse-invalid-session",
+      "description": "POST /messages with an unknown session id returns 400",
+      "session_id": "00000000-0000-4000-8000-000000000000",
+      "message": {
+        "jsonrpc": "2.0",
+        "id": "sse-bad",
+        "method": "ping"
+      },
+      "expected_post_response": {
+        "status": 400,
+        "body": {
+          "jsonrpc": "2.0",
+          "id": null,
+          "error": {
+            "code": -32600,
+            "message": "Invalid or missing session_id"
+          }
+        }
+      }
+    }
+  ]
+}

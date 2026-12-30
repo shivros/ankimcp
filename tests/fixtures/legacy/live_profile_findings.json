@@ -1,0 +1,30 @@
+{
+  "schema": 1,
+  "note": "Behaviors the fixture replay cannot prove with the mock Anki interface. Each entry names the missing evidence; none is asserted as green.",
+  "findings": [
+    {
+      "area": "real Anki collection reads",
+      "missing_evidence": "No live Anki/Qt profile was opened. Deck, note, card and review-stat values in the fixtures come from MockAnkiInterface, not a real collection; real Anki API return shapes and collection versions remain unverified."
+    },
+    {
+      "area": "real Anki search semantics",
+      "missing_evidence": "search_notes is replayed against the mock's substring matcher, not Anki's search syntax. Real query parsing, limits over large collections and deck-scoped queries need a live profile."
+    },
+    {
+      "area": "real permission outcomes on a live collection",
+      "missing_evidence": "Permission enforcement is characterized against the same mock/fake collection objects. Anki's real note/card/deck objects, protected-deck subtree behavior and collection-level failures are not exercised."
+    },
+    {
+      "area": "installed addon lifecycle",
+      "missing_evidence": "The profile_did_open/profile_will_close hooks, addon config loading via mw.addonManager and Anki's addon loader were not run; only the plain Python HTTP server path is replayed."
+    },
+    {
+      "area": "manifest acceptance by Anki",
+      "missing_evidence": "manifest.json is captured as packaged, but no Anki client or AnkiWeb upload accepted it. min/max Anki version behavior and package naming by the addon installer remain unverified."
+    },
+    {
+      "area": "packaging and AnkiWeb install",
+      "missing_evidence": "package_for_ankiweb.py archive contents were not built or installed in this run; the .ankiaddon install path and native-module handling need a packaging run plus an Anki install."
+    }
+  ]
+}
