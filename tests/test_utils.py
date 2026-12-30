@@ -134,6 +134,24 @@ class MockAnkiInterface(AnkiInterface):
             "mature_cards": 30,
         }
 
+    async def list_note_types(self):
+        """Mirror AnkiInterface.list_note_types for the mock models."""
+        note_types = []
+        for model in self.models.values():
+            fields = [f["name"] for f in model.get("flds", [])]
+            templates = [t["name"] for t in model.get("tmpls", [])]
+            note_types.append(
+                {
+                    "id": model["id"],
+                    "name": model["name"],
+                    "fields": fields,
+                    "templates": templates,
+                    "field_count": len(fields),
+                    "template_count": len(templates),
+                }
+            )
+        return note_types
+
     async def create_deck(self, deck_name: str):
         # Check create permission
         from ankimcp.permissions import PermissionAction
@@ -306,3 +324,52 @@ class MockAnkiInterface(AnkiInterface):
             "deleted": True,
             "cards_deleted": card_count,
         }
+
+    async def delete_deck(self, deck_name: str):
+        """Mirror AnkiInterface.delete_deck for the mock decks."""
+        from ankimcp.permissions import PermissionAction
+
+        self.permissions.check_deck_permission(deck_name, PermissionAction.DELETE)
+
+        for deck in self.decks.values():
+            if deck["name"] == deck_name:
+                card_count = deck["card_count"]
+                del self.decks[deck["id"]]
+                return {
+                    "deck_name": deck_name,
+                    "deleted": True,
+                    "cards_deleted": card_count,
+                }
+        raise ValueError(f"Deck not found: {deck_name}")
+
+    async def update_deck(
+        self,
+        deck_name: str,
+        new_name: Optional[str] = None,
+        description: Optional[str] = None,
+    ):
+        """Mirror AnkiInterface.update_deck for the mock decks."""
+        from ankimcp.permissions import PermissionAction
+
+        self.permissions.check_deck_permission(deck_name, PermissionAction.WRITE)
+        if new_name is not None:
+            self.permissions.check_deck_permission(new_name, PermissionAction.WRITE)
+
+        for deck in self.decks.values():
+            if deck["name"] == deck_name:
+                updated_fields = []
+                result_name = deck_name
+                if new_name is not None:
+                    deck["name"] = new_name
+                    updated_fields.append("name")
+                    result_name = new_name
+                if description is not None:
+                    deck["description"] = description
+                    updated_fields.append("description")
+                return {
+                    "deck_name": result_name,
+                    "deck_id": deck["id"],
+                    "updated": True,
+                    "updated_fields": updated_fields,
+                }
+        raise ValueError(f"Deck not found: {deck_name}")
