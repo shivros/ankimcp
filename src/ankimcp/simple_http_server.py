@@ -148,6 +148,30 @@ class MCPRequestHandler(BaseHTTPRequestHandler):
     # Increase timeout for SSE connections
     timeout = 300  # 5 minutes
 
+    # Upper bound on unread request-body bytes consumed before an early
+    # response (an error or 404). This keeps a caller from making the server
+    # read an unbounded body, while still avoiding a socket reset caused by
+    # closing the connection with unread bytes.
+    MAX_DRAIN_BYTES = 1024 * 1024
+
+    def _drain_request_body(self) -> None:
+        """Consume a bounded request body before sending an early response.
+
+        A missing, negative or non-numeric Content-Length is treated as no
+        body, matching the historical behaviour where these requests were
+        answered without reading anything.
+        """
+        try:
+            content_length = int(self.headers.get("Content-Length", 0))
+        except (TypeError, ValueError):
+            return
+        if content_length <= 0:
+            return
+        self.rfile.read(min(content_length, self.MAX_DRAIN_BYTES))
+        if content_length > self.MAX_DRAIN_BYTES:
+            # Do not read further; close once this response is written.
+            self.close_connection = True
+
     def do_GET(self):
         """Handle GET requests."""
         if self.path == "/health":
@@ -155,6 +179,7 @@ class MCPRequestHandler(BaseHTTPRequestHandler):
         elif self.path == "/sse":
             self._handle_sse()
         else:
+            self._drain_request_body()
             self.send_error(404, "Not Found")
 
     def do_POST(self):
@@ -164,6 +189,7 @@ class MCPRequestHandler(BaseHTTPRequestHandler):
         elif self.path.startswith("/messages"):
             self._handle_messages_post()
         else:
+            self._drain_request_body()
             self.send_error(404, "Not Found")
 
     def _handle_sse(self):
@@ -233,6 +259,10 @@ class MCPRequestHandler(BaseHTTPRequestHandler):
                     break
 
         if not session_id or not sse_sessions.session_exists(session_id):
+            # Read the body before answering so closing the connection does
+            # not reset the socket with unread bytes (the client would miss
+            # the error response).
+            self._drain_request_body()
             self._send_json_response(
                 400,
                 JSONRPCHandler.error_response(
