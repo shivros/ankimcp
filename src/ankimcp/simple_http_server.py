@@ -106,6 +106,9 @@ class JSONRPCHandler:
         if "method" not in data:
             raise JSONRPCError(INVALID_REQUEST, "Missing 'method' field")
 
+        if not isinstance(data["method"], str):
+            raise JSONRPCError(INVALID_REQUEST, "'method' must be a string")
+
         return data
 
     @staticmethod
