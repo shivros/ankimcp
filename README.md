@@ -121,7 +121,7 @@ Edit the addon configuration in Anki (Tools → Add-ons → AnkiMCP → Config):
 ## Testing & Acceptance
 
 - Run `rye run test` to exercise the automated suite.
-- COD-73 acceptance: packaged add-on bundles the `mcp` runtime dependency (via `package_for_ankiweb.py` or `install_addon.sh`) and the automated tests pass.
+- COD-73 acceptance: `package_for_ankiweb.py` archives `src/ankimcp` as-is and `install_addon.sh` copies it as-is (neither script vendors dependencies); runtime dependencies `anki` and `aqt` are declared in `pyproject.toml` and provided by Anki; the automated tests pass.
 
 ## More Information
 
