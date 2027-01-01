@@ -40,9 +40,13 @@ test-harness completion, not a product change; the captured shapes match
 installed-addon lifecycle, Anki manifest acceptance, packaging/AnkiWeb install)
 with the missing evidence. None of those is asserted as green by the fixtures.
 
-## Known packaged-metadata mismatch (reserved)
+## Intentional manifest-author re-pin (T1.3 / ANKIMCP-9)
 
-The captured manifest author is `Matthew White` and the homepage is
-`https://ankimcp.com`; COD-509 ruling 7 requires the manifest author to be
-Shiv/shivros. Correcting packaged metadata is T1.3, a separately scoped ticket,
-so the fixture pins today's values without endorsing them.
+The captured manifest author is now `shivros` instead of the historical
+`Matthew White`. COD-509 ruling 7 requires the manifest author to be
+`Shiv` or `shivros`; T1.3 applied that correction to
+`src/ankimcp/manifest.json`, and this fixture is re-pinned in the same commit so
+it keeps pinning the manifest that actually ships. The homepage remains
+`https://ankimcp.com` because COD-509 does not change it in this task (the
+ankimcp.com / ankimcp.ai migration belongs to the unrelated fork). This is an
+intentional reviewed re-pin, not regeneration to mask a behavior change.
