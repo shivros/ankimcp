@@ -77,6 +77,18 @@ def test_invalid_session_with_large_body_returns_400() -> None:
     }
 
 
+def test_non_string_method_returns_invalid_request() -> None:
+    server = _serve()
+    try:
+        raw = _post(server, "/mcp", b'{"jsonrpc":"2.0","method":[],"id":1}')
+    finally:
+        server.stop()
+
+    status_line, payload = _status_and_payload(raw)
+    assert b" 200 " in status_line
+    assert json.loads(payload)["error"]["code"] == -32600
+
+
 def test_unknown_path_with_large_body_returns_404() -> None:
     """An unknown POST path must get the 404 without resetting the socket."""
     server = _serve()
