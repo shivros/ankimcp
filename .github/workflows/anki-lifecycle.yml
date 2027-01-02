@@ -61,6 +61,18 @@ jobs:
           ${{ runner.temp }}/ankimcp.ankiaddon.sha256
         if-no-files-found: error
 
+    - name: Verify the Qt platform loads headlessly
+      env:
+        QT_QPA_PLATFORM: xcb
+      run: |
+        set -euo pipefail
+        .venv/bin/anki --version
+        QT_QPA_PLATFORM_PLUGIN_PATH="$(.venv/bin/python -c \
+          'from PyQt6.QtCore import QLibraryInfo; print(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath))')"
+        ldd "$QT_QPA_PLATFORM_PLUGIN_PATH/platforms/libqxcb.so" || true
+        xvfb-run -a -s "-screen 0 1280x1024x24" .venv/bin/python -c \
+          "from PyQt6.QtWidgets import QApplication; app = QApplication([]); print('qt-platform', app.platformName())"
+
     - name: Run installed add-on lifecycle
       env:
         ANKI_BIN: ${{ github.workspace }}/.venv/bin/anki
