@@ -55,13 +55,13 @@ def run_positive(args: argparse.Namespace) -> None:
     created = provision_profile(args.base)
     install_addon(args.archive, args.base)
     log_path = args.log or (args.base / "anki-process.log")
-    process, log_handle = spawn_anki(args.base, log_path)
+    instance = spawn_anki(args.base, log_path)
     try:
-        assert_service_ready(process, created, args.timeout)
+        assert_service_ready(instance, created, args.timeout)
         assert_addon_loaded(args.base, log_path)
         assert_legacy_surfaces()
     finally:
-        stop_anki(process, log_handle)
+        stop_anki(instance)
     print(
         json.dumps(
             {
@@ -78,11 +78,11 @@ def run_positive(args: argparse.Namespace) -> None:
 def run_negative(args: argparse.Namespace) -> None:
     provision_profile(args.base)
     log_path = args.log or (args.base / "anki-process.log")
-    process, log_handle = spawn_anki(args.base, log_path)
+    instance = spawn_anki(args.base, log_path)
     try:
-        assert_absent(process, args.timeout)
+        assert_absent(instance, args.timeout)
     finally:
-        stop_anki(process, log_handle)
+        stop_anki(instance)
     print(
         json.dumps(
             {"mode": "negative", "result": "passed", "log": str(log_path)},

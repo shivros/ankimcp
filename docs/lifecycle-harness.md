@@ -20,6 +20,11 @@ repeatable, machine-checkable proof instead of depending on an operator host.
   negotiation, `POST /messages` for that SSE session, and `POST /mcp`.
 - The negative control: the identical readiness probe fails when no add-on is
   present in `addons21`, while Anki itself stays up.
+- The negative control is isolated from the positive run: the harness owns its
+  Xvfb display, waits on Anki's own PID (not the `xvfb-run` wrapper), and polls
+  the per-user single-instance socket (`anki<sha1(login)>`, independent of
+  `ANKI_BASE`) until it is released. A leftover instance is reported as
+  exactly that, never as an Anki startup failure.
 
 Profile and deck setup goes through Anki's own APIs only
 (`aqt.profiles.ProfileManager` and `anki.collection.Collection`). The harness
@@ -37,8 +42,8 @@ never writes collection SQLite directly.
 ## Files
 
 - `tests/lifecycle/anki_lifecycle.py` — reusable helpers: profile/deck
-  provisioning, archive install, process spawn/stop, and the readiness,
-  loopback, MCP and legacy-surface assertions.
+  provisioning, archive install, private Xvfb plus tracked Anki process
+  spawn/stop, and the readiness, loopback, MCP and legacy-surface assertions.
 - `tests/lifecycle/run_lifecycle.py` — CLI used by the workflow for the
   positive run and the negative control.
 - `.github/workflows/anki-lifecycle.yml` — the CI venue. It installs the
@@ -75,3 +80,7 @@ ANKI_BIN="$PWD/.venv/bin/anki" .venv/bin/python tests/lifecycle/run_lifecycle.py
 The negative control uses the same command with `--expect-no-addon` and no
 `--archive`. Both modes leave their Anki process log next to the disposable
 base unless `--log` names another path.
+
+Anki's single-instance key is per user, not per base: stop any other Anki
+instance running as the same user first (the harness refuses to attach to it),
+and give each run its own disposable base.

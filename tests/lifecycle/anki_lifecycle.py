@@ -14,21 +14,25 @@ HTTP surfaces.
 from __future__ import annotations
 
 import ast
+import getpass
 import ipaddress
 import json
 import os
 import shutil
 import signal
+import socket
 import subprocess
 import time
 import urllib.error
 import urllib.request
 import zipfile
+from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Iterable, List, Optional, Tuple
 
 import anki.lang
 from anki.collection import Collection
+from anki.utils import checksum
 
 PROFILE_NAME = "User 1"
 DEFAULT_DECKS = ("Lifecycle Alpha", "Lifecycle Beta")
@@ -289,27 +293,165 @@ def assert_addon_loaded(base: Path, log_path: Path) -> None:
     )
 
 
+SINGLETON_REUSE_MARKER = "Already running; reusing existing instance."
+XVFB_START_TIMEOUT = 15.0
+
+
+def singleton_key() -> str:
+    """Return Anki's per-user single-instance key.
+
+    ``AnkiApp.KEY`` in aqt is ``anki`` plus the SHA-1 of the login name, so
+    every profile under the same user shares it; ``ANKI_BASE`` does not
+    isolate it.
+    """
+    return f"anki{checksum(getpass.getuser())}"
+
+
+def singleton_socket_path() -> Path:
+    """Return the Unix socket path Qt derives from the singleton key."""
+    return Path(os.environ.get("TMPDIR") or "/tmp") / singleton_key()
+
+
+def singleton_in_use(timeout: float = 0.3) -> bool:
+    """Return True when a live Anki instance holds the singleton key."""
+    probe = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
+    probe.settimeout(timeout)
+    try:
+        probe.connect(str(singleton_socket_path()))
+    except OSError:
+        return False
+    finally:
+        probe.close()
+    return True
+
+
+def _terminate_process_group(process: subprocess.Popen, timeout: float) -> None:
+    """Terminate a process group and wait, escalating to SIGKILL."""
+    if process.poll() is not None:
+        return
+    try:
+        os.killpg(process.pid, signal.SIGTERM)
+    except ProcessLookupError:
+        return
+    try:
+        process.wait(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(process.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        process.wait(timeout=10)
+
+
+def start_xvfb(base: Path) -> Tuple[subprocess.Popen, str, BinaryIO]:
+    """Start a private Xvfb display for the next Anki instance."""
+    executable = shutil.which("Xvfb")
+    require(executable is not None, "Xvfb not found; install xvfb")
+    logs_dir = base / "logs"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    log_handle = (logs_dir / "xvfb.log").open("wb")
+    try:
+        for number in range(90, 190):
+            socket_file = Path(f"/tmp/.X11-unix/X{number}")
+            if socket_file.exists():
+                continue
+            display = f":{number}"
+            process = subprocess.Popen(
+                [
+                    executable,
+                    display,
+                    "-screen",
+                    "0",
+                    "1280x1024x24",
+                    "-nolisten",
+                    "tcp",
+                    "-ac",
+                ],
+                stdout=log_handle,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+            deadline = time.monotonic() + XVFB_START_TIMEOUT
+            while time.monotonic() < deadline:
+                if process.poll() is not None:
+                    break
+                if socket_file.exists():
+                    return process, display, log_handle
+                time.sleep(0.1)
+            if process.poll() is None:
+                _terminate_process_group(process, 5)
+        raise LifecycleError("could not start Xvfb on any display in :90-:189")
+    except BaseException:
+        log_handle.close()
+        raise
+
+
+@dataclass
+class AnkiInstance:
+    """A running Anki process and the private Xvfb display behind it."""
+
+    process: subprocess.Popen
+    log_handle: BinaryIO
+    log_path: Path
+    xvfb: subprocess.Popen
+    xvfb_log_handle: BinaryIO
+    display: str
+
+    def log_tail(self, limit: int = 4000) -> str:
+        """Return the tail of the Anki process log."""
+        try:
+            text = self.log_path.read_text(encoding="utf-8", errors="replace")
+        except FileNotFoundError:
+            return ""
+        return text[-limit:]
+
+
+def exited_message(context: str, instance: AnkiInstance) -> str:
+    """Describe an unexpected Anki exit, naming the singleton race."""
+    text = instance.log_tail()
+    if SINGLETON_REUSE_MARKER in text:
+        return (
+            f"{context}: Anki attached to an existing instance instead of "
+            f"starting a fresh one, so the single-instance key "
+            f"{singleton_key()!r} was still held. log tail:\n{text}"
+        )
+    return (
+        f"{context}: Anki exited with code {instance.process.returncode}. "
+        f"log tail:\n{text}"
+    )
+
+
 def spawn_anki(
     base: Path, log_path: Path, anki_bin: Optional[str] = None
-) -> Tuple[subprocess.Popen, BinaryIO]:
-    """Start Anki headless under Xvfb for the disposable base folder."""
+) -> AnkiInstance:
+    """Start Anki headless on a private Xvfb display for the disposable base.
+
+    Anki is launched directly (not through ``xvfb-run``) so its PID can be
+    tracked and waited on. The per-user single-instance key is checked first:
+    a leftover instance would otherwise answer "Already running" and the
+    failure would look like an early Anki exit.
+    """
     executable = anki_bin or os.environ.get("ANKI_BIN") or shutil.which("anki")
     require(executable is not None, "anki executable not found (set ANKI_BIN)")
-    xvfb_run = shutil.which("xvfb-run")
-    require(xvfb_run is not None, "xvfb-run not found; install xvfb")
+    require(
+        not singleton_in_use(),
+        "Anki is already running under this user "
+        f"(single-instance key {singleton_key()!r} at "
+        f"{singleton_socket_path()}); close the other instance before "
+        "running the lifecycle harness",
+    )
+
+    xvfb, display, xvfb_log_handle = start_xvfb(base)
 
     env = os.environ.copy()
     env["ANKI_BASE"] = str(base)
+    env["DISPLAY"] = display
     env["QT_QPA_PLATFORM"] = "xcb"
     env.setdefault("QTWEBENGINE_DISABLE_SANDBOX", "1")
     env.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
     log_path.parent.mkdir(parents=True, exist_ok=True)
     log_handle = log_path.open("wb")
     command = [
-        xvfb_run,
-        "-a",
-        "-s",
-        "-screen 0 1280x1024x24",
         executable,
         "-b",
         str(base),
@@ -318,43 +460,55 @@ def spawn_anki(
         "-l",
         "en",
     ]
-    process = subprocess.Popen(
-        command,
-        stdout=log_handle,
-        stderr=subprocess.STDOUT,
-        env=env,
-        start_new_session=True,
+    try:
+        process = subprocess.Popen(
+            command,
+            stdout=log_handle,
+            stderr=subprocess.STDOUT,
+            env=env,
+            start_new_session=True,
+        )
+    except BaseException:
+        log_handle.close()
+        _terminate_process_group(xvfb, 5)
+        xvfb_log_handle.close()
+        raise
+    return AnkiInstance(
+        process=process,
+        log_handle=log_handle,
+        log_path=log_path,
+        xvfb=xvfb,
+        xvfb_log_handle=xvfb_log_handle,
+        display=display,
     )
-    return process, log_handle
 
 
-def stop_anki(process: subprocess.Popen, log_handle: BinaryIO) -> None:
-    """Terminate the Anki process group and close its log handle."""
-    if process.poll() is None:
-        try:
-            os.killpg(process.pid, signal.SIGTERM)
-        except ProcessLookupError:
-            pass
-        try:
-            process.wait(timeout=20)
-        except subprocess.TimeoutExpired:
-            try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
-                pass
-            process.wait(timeout=10)
-    log_handle.close()
+def stop_anki(instance: AnkiInstance) -> None:
+    """Terminate the tracked Anki process and its Xvfb display, then wait.
+
+    The Anki PID is waited on directly, so its shutdown cannot outlive the
+    call, and the per-user singleton socket is polled until it stops
+    answering -- the condition the next ``spawn_anki`` needs.
+    """
+    _terminate_process_group(instance.process, 20)
+    instance.log_handle.close()
+    _terminate_process_group(instance.xvfb, 5)
+    instance.xvfb_log_handle.close()
+
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if not singleton_in_use():
+            return
+        time.sleep(0.2)
 
 
-def wait_for_health(process: subprocess.Popen, timeout: float) -> None:
+def wait_for_health(instance: AnkiInstance, timeout: float) -> None:
     """Wait until /health answers or the Anki process exits."""
     deadline = time.monotonic() + timeout
     last_error = ""
     while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise LifecycleError(
-                f"Anki exited early with code {process.returncode}: {last_error}"
-            )
+        if instance.process.poll() is not None:
+            raise LifecycleError(exited_message("Anki exited early", instance))
         try:
             status, body = http_get("/health", timeout=2)
         except (urllib.error.URLError, ConnectionError, OSError) as error:
@@ -368,15 +522,15 @@ def wait_for_health(process: subprocess.Popen, timeout: float) -> None:
 
 
 def assert_service_ready(
-    process: subprocess.Popen, expected_decks: Iterable[str], timeout: float
+    instance: AnkiInstance, expected_decks: Iterable[str], timeout: float
 ) -> None:
     """Run the full positive assertion chain against a running Anki."""
-    wait_for_health(process, timeout)
+    wait_for_health(instance, timeout)
     assert_loopback_only()
     assert_mcp_contract(expected_decks)
 
 
-def assert_absent(process: subprocess.Popen, timeout: float) -> None:
+def assert_absent(instance: AnkiInstance, timeout: float) -> None:
     """Require the readiness assertion to fail while Anki itself stays up.
 
     This is the negative control: the same ``/health`` probe used by
@@ -386,10 +540,11 @@ def assert_absent(process: subprocess.Popen, timeout: float) -> None:
     """
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
-        if process.poll() is not None:
+        if instance.process.poll() is not None:
             raise LifecycleError(
-                "Anki exited before the negative control completed; "
-                f"exit code {process.returncode}"
+                exited_message(
+                    "Anki exited before the negative control completed", instance
+                )
             )
         try:
             status, body = http_get("/health", timeout=2)
