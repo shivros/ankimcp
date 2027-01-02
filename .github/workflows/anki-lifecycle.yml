@@ -1,0 +1,93 @@
+name: Anki Lifecycle
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+jobs:
+  installed-addon-lifecycle:
+    name: Installed add-on lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+    - uses: actions/checkout@v6
+
+    # PyQt6 wheels carry Qt but not the distro GL/EGL and XCB libraries the
+    # Qt platform plugins load. xvfb (with xauth) supplies the headless X
+    # server. Keep the list pinned here instead of relying on the runner image.
+    - name: Install GL/XCB runtime and Xvfb
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y --no-install-recommends \
+          libegl1 \
+          libgl1 \
+          libxcb-cursor0 \
+          libxcb-icccm4 \
+          libxcb-image0 \
+          libxcb-keysyms1 \
+          libxcb-render-util0 \
+          xvfb \
+          xauth
+
+    - name: Install Rye
+      uses: eifinger/setup-rye@v4
+      with:
+        enable-cache: true
+        cache-prefix: 'ankimcp-lifecycle'
+
+    - name: Sync locked dependencies
+      run: rye sync
+
+    - name: Build the installable add-on archive
+      run: |
+        set -euo pipefail
+        .venv/bin/python package_for_ankiweb.py \
+          --source src/ankimcp \
+          --output "$RUNNER_TEMP/ankimcp.ankiaddon" \
+          --version 0.3.0
+        sha256sum "$RUNNER_TEMP/ankimcp.ankiaddon" \
+          | tee "$RUNNER_TEMP/ankimcp.ankiaddon.sha256"
+
+    - name: Upload the add-on archive and digest
+      uses: actions/upload-artifact@v7
+      with:
+        name: installed-addon-lifecycle
+        path: |
+          ${{ runner.temp }}/ankimcp.ankiaddon
+          ${{ runner.temp }}/ankimcp.ankiaddon.sha256
+        if-no-files-found: error
+
+    - name: Run installed add-on lifecycle
+      env:
+        ANKI_BIN: ${{ github.workspace }}/.venv/bin/anki
+      run: |
+        .venv/bin/python tests/lifecycle/run_lifecycle.py \
+          --archive "$RUNNER_TEMP/ankimcp.ankiaddon" \
+          --base "$RUNNER_TEMP/anki-base" \
+          --log "$RUNNER_TEMP/anki-lifecycle.log" \
+          --expect-addon --timeout 180
+
+    - name: Negative control (add-on absent)
+      env:
+        ANKI_BIN: ${{ github.workspace }}/.venv/bin/anki
+      run: |
+        .venv/bin/python tests/lifecycle/run_lifecycle.py \
+          --base "$RUNNER_TEMP/anki-base-absent" \
+          --log "$RUNNER_TEMP/anki-absent.log" \
+          --expect-no-addon --timeout 45
+
+    - name: Upload Anki logs on failure
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: anki-lifecycle-logs
+        path: |
+          ${{ runner.temp }}/anki-lifecycle.log
+          ${{ runner.temp }}/anki-absent.log
+          ${{ runner.temp }}/anki-base/logs/
+          ${{ runner.temp }}/anki-base-absent/logs/
+        if-no-files-found: ignore
